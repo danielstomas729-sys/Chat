@@ -1,0 +1,784 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>大宽度靠拢版</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            background-color: #f5f6f8; color: #000; height: 100vh; display: flex; flex-direction: column; overflow: hidden;
+        }
+
+        /* --- 导航栏 --- */
+        .header {
+            background: #f9f9f9; padding: 0 10px 12px 10px;
+            display: flex; flex-direction: column; flex-shrink: 0;
+            border-bottom: 1px solid #ececec; z-index: 10;
+        }
+        .header-top-row {
+            display: flex; justify-content: space-between; align-items: center; padding-top: 10px; margin-bottom: 4px;
+        }
+        .header-left { display: flex; align-items: center; color: #5a7bfb; cursor: pointer; font-size: 17px; }
+        .header-left svg { width: 24px; height: 24px; margin-right: -4px; fill: #5a7bfb; }
+        
+        .header-center { display: flex; flex-direction: column; align-items: center; flex: 1; }
+        .main-title { font-size: 17px; font-weight: 600; color: #000; cursor: text; outline: none; border: none; padding: 0 4px; border-radius: 2px; }
+        .main-title:focus { background: rgba(0,0,0,0.03); }
+        .sub-status { font-size: 11px; color: #999; margin-top: 2px; }
+
+        .header-right-container { display: flex; align-items: flex-start; gap: 6px; }
+        .header-right-avatar { width: 34px; height: 34px; border-radius: 50%; background: #f0f0f0; border: 1px solid #e8e8e8; background-size: cover; background-position: center; cursor: pointer; flex-shrink: 0; }
+        .settings-dots { font-size: 20px; color: #666; font-weight: 600; cursor: pointer; line-height: 34px; }
+
+        .tag-bar { display: flex; justify-content: space-between; align-items: center; padding: 0 0 8px 0; font-size: 14px; color: #999; margin-top: 4px; }
+        .tag-bar .left-tag { display: flex; align-items: center; gap: 6px; }
+        .tag-bar .left-tag .editable-middle { cursor: text; outline: none; border: none; color: #999; }
+        .tag-bar .right-tag { display: flex; align-items: center; gap: 6px; }
+
+        /* --- 聊天区域 --- */
+        .chat-container {
+            flex: 1; overflow-y: auto; padding: 10px 8px 20px 8px; /* 容器收窄 */
+            background-color: #f5f6f8; background-size: cover; background-position: center;
+            transition: overflow-y 0s;
+        }
+        .chat-container.locked { overflow-y: hidden !important; }
+
+        .msg-row {
+            display: flex; width: 100%; align-items: flex-start;
+            margin-bottom: 2px;
+            opacity: 0; transform: translateY(8px);
+            position: relative; cursor: default;
+        }
+        .msg-row.right { justify-content: flex-end; }
+        .msg-row.pop-in { animation: msgPop var(--anim-speed, 0.3s) cubic-bezier(0.2, 0.9, 0.3, 1) forwards; }
+        @keyframes msgPop { to { opacity: 1; transform: translateY(0); } }
+
+        /* 动作描写 */
+        .action-text {
+            width: 100%; text-align: center; font-size: 11px; color: #b0b0b0;
+            margin: 10px 0 4px 0; font-weight: 400;
+        }
+
+        /* 头像 */
+        .msg-row .avatar-col { display: flex; align-items: flex-start; flex-shrink: 0; width: 36px; margin-left: 8px; margin-top: 2px; }
+        .msg-row.right .avatar-col { margin-left: 8px; margin-right: 0; }
+        .avatar-wrapper { width: 36px; height: 36px; border-radius: 50%; background: #f0f0f0; border: 1px solid #e8e8e8; background-size: cover; background-position: center; }
+        .msg-row.left .avatar-col { display: none !important; width: 0 !important; margin: 0 !important; }
+
+        /* 🚨 核心修改：放宽最大宽度到 86%，让气泡往屏幕中间靠 */
+        .msg-row .content-col { display: inline-block; max-width: 86%; position: relative; }
+        .msg-row.right .content-col { display: table; margin-left: auto; text-align: right; }
+
+        /* 名字和时间 */
+        .msg-meta-top { 
+            font-size: 11px; color: #999; display: flex; align-items: center; gap: 6px; 
+            height: 0; opacity: 0; overflow: hidden; padding: 0; margin: 0; 
+        }
+        .msg-meta-top.visible { height: 16px; opacity: 1; margin-bottom: 2px; }
+        .msg-row.left .msg-meta-top .name { display: none !important; }
+        .msg-row.left .msg-meta-top .dots { display: none !important; }
+
+        /* 气泡 */
+        .msg-bubble {
+            display: inline-block; padding: 5px 10px; /* 内部边距稍微压缩 */
+            border-radius: 8px;
+            font-size: 15px; line-height: 1.5; color: #000;
+        }
+        .msg-row.left .msg-bubble { background-color: rgba(255, 255, 255, 0.92); border: 1px solid rgba(232, 232, 232, 0.8); border-top-left-radius: 2px; }
+        .msg-row.right .msg-bubble { border-top-right-radius: 2px; }
+
+        /* 底部状态 */
+        .msg-meta-bottom { font-size: 10px; color: #b0b0b0; text-align: right; height: 0; opacity: 0; overflow: hidden; margin: 0; }
+        .msg-meta-bottom.visible { height: 14px; opacity: 1; margin-top: 2px; }
+
+        /* --- 菜单 --- */
+        .context-menu {
+            display: none; position: fixed; background: #fff; border: 1px solid #ddd; border-radius: 8px;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.15); z-index: 1000; min-width: 120px; overflow: hidden;
+            flex-direction: column; padding: 6px 0;
+        }
+        .context-menu.active { display: flex; }
+        .context-menu-item {
+            padding: 8px 16px; font-size: 14px; color: #333; cursor: pointer; text-align: left;
+            border-bottom: 1px solid #f5f5f5;
+        }
+        .context-menu-item:last-child { border-bottom: none; }
+        .context-menu-item:active { background: #f0f0f0; }
+        .context-menu-item.danger { color: #ff4d4f; }
+
+        /* --- 底部 --- */
+        .footer { background: #f5f6f8; padding: 10px 8px 12px 8px; display: flex; align-items: center; gap: 10px; flex-shrink: 0; border-top: 1px solid #e8e8e8; }
+        .footer .tag-btn { display: flex; align-items: center; justify-content: space-between; background: #fff; border: 1px solid #e8e8e8; border-radius: 8px; padding: 6px 12px; font-size: 13px; color: #666; cursor: pointer; height: 38px; min-width: 65px; }
+        .footer .tag-btn svg { width: 12px; height: 12px; fill: #999; }
+        .input-group-wrapper { flex: 1; display: flex; align-items: center; background: #fff; border: 1px solid #e8e8e8; border-radius: 8px; height: 38px; padding: 0 10px; }
+        .input-group-wrapper textarea { flex: 1; border: none; outline: none; background: transparent; font-size: 15px; resize: none; height: 100%; padding: 8px 0 6px 0; line-height: 1.4; color: #000; display: block; margin-top: 2px; }
+        .input-group-wrapper .search-icon { width: 18px; height: 18px; fill: #999; margin-left: 8px; flex-shrink: 0; margin-bottom: 2px; }
+        .footer .send-btn { background: #fff; border: 1px solid #e8e8e8; border-radius: 8px; width: 38px; height: 38px; display: flex; justify-content: center; align-items: center; cursor: pointer; }
+        .footer .send-btn svg { width: 20px; height: 20px; fill: #999; }
+
+        /* --- 设置 --- */
+        .overlay { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.5); z-index: 999; display: none; justify-content: center; align-items: center; }
+        .overlay.active { display: flex; }
+        .panel { background: #fff; width: 85%; max-width: 380px; border-radius: 12px; padding: 20px; display: flex; flex-direction: column; gap: 15px; max-height: 80vh; overflow-y: auto; margin-bottom: env(safe-area-inset-bottom); }
+        .panel h3 { margin-bottom: 5px; text-align: center; font-size: 16px;}
+        .settings-group { display: flex; flex-direction: column; gap: 5px; }
+        .settings-group label { font-size: 14px; color: #555; margin-top: 5px;}
+        .settings-group input, .settings-group textarea { padding: 8px; border: 1px solid #ddd; border-radius: 6px; width: 100%; font-family: inherit;}
+        .settings-group textarea { resize: vertical; min-height: 60px; max-height: 200px; }
+        .settings-group input[type="color"] { height: 40px; padding: 2px; }
+        .settings-group .upload-btn { padding: 8px; background: #f2f3f5; border: 1px dashed #ccc; border-radius: 6px; text-align: center; cursor: pointer; color: #333; }
+        
+        .danger-zone { border-top: 1px dashed #ff4d4f; padding-top: 15px; margin-top: 5px; }
+        .btn-danger { background: #fff1f0; color: #ff4d4f; border: 1px solid #ffa39e; padding: 8px; border-radius: 6px; width: 100%; cursor: pointer; }
+        .btn-close { margin-top: 10px; background: #f2f3f5; border: none; padding: 10px; border-radius: 6px; cursor: pointer; }
+
+        #opponentAvatarInput, #bgFileInput, #myFileInput { display: none; }
+    </style>
+</head>
+<body>
+    <header class="header">
+        <div class="header-top-row">
+            <div class="header-left" id="backBtn">
+                <svg viewBox="0 0 24 24"><path d="M15.41 7.41L14 6l-6 6 6 6 1.41-1.41L10.83 12z"/></svg>
+                返回
+            </div>
+            <div class="header-center">
+                <span class="main-title" id="mainTitle" contenteditable="false">离开你我该去哪里</span>
+                <div class="sub-status" id="statusText">在线</div>
+            </div>
+            <div class="header-right-container">
+                <div class="header-right-avatar" id="topRightAvatar"></div>
+                <span class="settings-dots" id="menuBtn">⋯</span>
+            </div>
+        </div>
+        <div class="tag-bar">
+            <div class="left-tag">
+                <span>• </span>
+                <span class="editable-middle" id="subTitleMiddle" contenteditable="false">Meandering river</span>
+                <span> ... </span>
+                <svg class="dot-icon" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 9l6 6 6-6"/></svg>
+            </div>
+            <div class="right-tag"><span></span> <span>Seedling</span></div>
+        </div>
+    </header>
+
+    <div class="chat-container" id="chatList"></div>
+
+    <footer class="footer">
+        <button class="tag-btn">Tags <svg viewBox="0 0 24 24"><path d="M7 10l5 5 5-5z"/></svg></button>
+        <div class="input-group-wrapper">
+            <textarea id="msgInput" rows="1" placeholder="Search"></textarea>
+            <svg class="search-icon" viewBox="0 0 24 24"><path d="M15.5 14h-.79l-.28-.27C15.41 12.59 16 11.11 16 9.5 16 5.91 13.09 3 9.5 3S3 5.91 3 9.5 5.91 16 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z"/></svg>
+        </div>
+        <button class="send-btn" id="sendBtn">
+            <svg viewBox="0 0 24 24"><path d="M2.01 21L23 12 2.01 3 2 10l15 2-15 2z"/></svg>
+        </button>
+    </footer>
+
+    <input type="file" id="opponentAvatarInput" accept="image/*">
+    <input type="file" id="myFileInput" accept="image/*">
+    <input type="file" id="bgFileInput" accept="image/*">
+
+    <div class="overlay" id="settingsOverlay">
+        <div class="panel">
+            <h3>高级设置</h3>
+            <div class="settings-group">
+                <label>对方显示的名字 (仅顶栏与设置显示)</label>
+                <input type="text" id="opponentNameInput" placeholder="例如：w">
+            </div>
+            
+            <div class="settings-group" style="flex-direction: row; align-items: center; gap: 10px;">
+                <label style="margin:0; flex:1;">✨ 开启动作描写 (灰色小字)</label>
+                <input type="checkbox" id="actionToggle" style="width: 20px; height: 20px;">
+            </div>
+
+            <div class="settings-group">
+                <label>AI 人设设定</label>
+                <textarea id="systemPromptInput" placeholder="例：你是一个冷酷的霸道总裁。"></textarea>
+            </div>
+            <div class="settings-group">
+                <label>最大回复条数</label>
+                <input type="number" id="maxReplyCountInput" value="3" min="1" max="10">
+            </div>
+            <div class="settings-group">
+                <label>每条掉落间隔 (毫秒)</label>
+                <input type="number" id="animSpeedInput" value="400" min="200" max="2000" step="50">
+            </div>
+            <div class="settings-group">
+                <label>我发的气泡颜色</label>
+                <input type="color" id="myColorPicker" value="#95ec69">
+            </div>
+            <div class="settings-group">
+                <label>AI 气泡颜色</label>
+                <input type="color" id="aiColorPicker" value="#ffffff">
+            </div>
+            <div class="settings-group">
+                <label>聊天背景颜色</label>
+                <input type="color" id="bgColorPicker" value="#f5f6f8">
+            </div>
+            <div class="settings-group">
+                <label>聊天背景图</label>
+                <div class="upload-btn" id="uploadBgBtn">选择本地图片</div>
+            </div>
+            <hr>
+            <div class="settings-group">
+                <label>API 地址</label>
+                <input type="text" id="apiUrlInput" placeholder="https://api.deepseek.com/v1/chat/completions">
+            </div>
+            <div class="settings-group">
+                <input type="text" id="apiTokenInput" placeholder="填入 API Key">
+            </div>
+            <div class="danger-zone">
+                <button class="btn-danger" id="clearChatBtn">🗑️ 清空聊天记录</button>
+            </div>
+            <button class="btn-close" id="closeSettings">保存并关闭</button>
+        </div>
+    </div>
+
+    <!-- 长按/右键 操作菜单 -->
+    <div class="context-menu" id="contextMenu">
+        <div class="context-menu-item" id="editMsgBtn">修改消息</div>
+        <div class="context-menu-item danger" id="deleteMsgBtn">删除消息</div>
+    </div>
+
+    <script>
+        const chatList = document.getElementById('chatList');
+        const msgInput = document.getElementById('msgInput');
+        const sendBtn = document.getElementById('sendBtn');
+        
+        const opponentAvatarInput = document.getElementById('opponentAvatarInput');
+        const topRightAvatar = document.getElementById('topRightAvatar');
+        
+        const bgFileInput = document.getElementById('bgFileInput');
+        const mainTitle = document.getElementById('mainTitle');
+        const statusText = document.getElementById('statusText');
+        const subTitleMiddle = document.getElementById('subTitleMiddle');
+        const uploadBgBtn = document.getElementById('uploadBgBtn');
+
+        const contextMenu = document.getElementById('contextMenu');
+        const editMsgBtn = document.getElementById('editMsgBtn');
+        const deleteMsgBtn = document.getElementById('deleteMsgBtn');
+
+        let chatHistory = [];
+        let nextId = 1;
+        let isProcessing = false;
+        let currentSelectedMsgId = null;
+
+        let myAvatarUrl = ''; 
+        let opponentAvatarUrl = ''; 
+        let opponentNameRaw = 'w'; 
+        let isActionEnabled = false;
+
+        let settings = {
+            myColor: '#95ec69', aiColor: '#ffffff', bgColor: '#f5f6f8', bgImg: '',
+            apiUrl: 'https://api.deepseek.com/v1/chat/completions', 
+            apiToken: '', systemPrompt: '你是一个乐于助人的AI助手。',
+            maxReplyCount: 3, animSpeed: 400
+        };
+
+        statusText.innerText = '在线';
+
+        function getOpponentFullName() { return `- ${opponentNameRaw} - ...`; }
+
+        function buildMessagesForAPI() {
+            let messages = [{ role: "system", content: settings.systemPrompt }];
+            let context = chatHistory.slice(-10);
+            for (let msg of context) {
+                messages.push({
+                    role: msg.type === 'right' ? 'user' : 'assistant',
+                    content: msg.text
+                });
+            }
+            return messages;
+        }
+
+        function buildSingleMessageDOM(msg) {
+            const row = document.createElement('div');
+            row.dataset.id = msg.id;
+
+            if (msg.isAction) {
+                row.className = 'action-text';
+                row.innerText = msg.text;
+                return row;
+            }
+
+            row.className = `msg-row ${msg.type}`;
+            row.style.setProperty('--anim-speed', `${settings.animSpeed / 1000}s`);
+            if(!msg.noAnimation) row.classList.add('pop-in');
+
+            let currentAvatarUrl = msg.type === 'right' ? myAvatarUrl : opponentAvatarUrl;
+            
+            let avatarColHTML = '';
+            
+            if (msg.type === 'left') {
+                avatarColHTML = ''; // 左侧无头像
+            } else if (msg.type === 'right') {
+                // 右侧每一条强制显示头像
+                let bgStyle = currentAvatarUrl ? `style="background-image: url(${currentAvatarUrl}); border: none;"` : '';
+                avatarColHTML = `<div class="avatar-col"><div class="avatar-wrapper" ${bgStyle}></div></div>`;
+            }
+
+            let topMetaHTML = `
+                <div class="msg-meta-top ${msg.showTopMeta ? 'visible' : ''}">
+                    ${msg.type === 'left' ? '' : '<span class="dots">&lt;&lt;&lt;</span>'}
+                    <span>${msg.time || ''}</span>
+                </div>
+            `;
+
+            let statusTextLocal = msg.type === 'right' ? 'Sent' : 'Read';
+            let bottomHTML = `<div class="msg-meta-bottom ${msg.showBottomMeta ? 'visible' : ''}">${statusTextLocal}</div>`;
+            let bubbleColor = msg.type === 'right' ? settings.myColor : settings.aiColor;
+
+            const bubbleHTML = `<div class="msg-bubble" style="background-color: ${bubbleColor};">${msg.text}</div>`;
+
+            const contentHTML = `
+                <div class="content-col">
+                    ${topMetaHTML}
+                    ${bubbleHTML}
+                    ${bottomHTML}
+                </div>
+            `;
+
+            if(msg.type === 'left') {
+                row.innerHTML = contentHTML; 
+            } else {
+                row.innerHTML = contentHTML + avatarColHTML;
+            }
+            return row;
+        }
+
+        function refreshChatList() {
+            chatList.innerHTML = '';
+            if(chatHistory.length === 0) return;
+            
+            for(let i=0; i<chatHistory.length; i++) {
+                const currentMsg = chatHistory[i];
+                const prevMsg = i > 0 ? chatHistory[i-1] : null;
+                const nextMsg = i < chatHistory.length - 1 ? chatHistory[i+1] : null;
+
+                if (currentMsg.isAction) {
+                    const row = buildSingleMessageDOM(currentMsg);
+                    row.style.opacity = '1'; row.style.transform = 'translateY(0)';
+                    row.classList.remove('pop-in');
+                    chatList.appendChild(row);
+                    continue;
+                }
+
+                let showTopMeta = true;
+                if (prevMsg && prevMsg.type === currentMsg.type && !prevMsg.isAction) showTopMeta = false;
+
+                let showBottomMeta = true;
+                if (nextMsg && nextMsg.type === currentMsg.type && !nextMsg.isAction) showBottomMeta = false;
+
+                currentMsg.showTopMeta = showTopMeta;
+                currentMsg.showBottomMeta = showBottomMeta;
+
+                const row = buildSingleMessageDOM(currentMsg);
+                row.style.opacity = '1'; row.style.transform = 'translateY(0)';
+                row.classList.remove('pop-in');
+                chatList.appendChild(row);
+            }
+            chatList.scrollTop = chatList.scrollHeight;
+        }
+
+        function playMessagesSequentially(messagesData, delay) {
+            if (!messagesData || messagesData.length === 0) return;
+            let currentIndex = 0;
+            chatHistory.push(...messagesData);
+
+            function playNext() {
+                if (currentIndex >= messagesData.length) {
+                    isProcessing = false;
+                    return;
+                }
+                
+                chatList.innerHTML = '';
+                for(let i=0; i<chatHistory.length; i++) {
+                    const msg = chatHistory[i];
+                    const prevMsg = i > 0 ? chatHistory[i-1] : null;
+                    const nextMsg = i < chatHistory.length - 1 ? chatHistory[i+1] : null;
+
+                    if (msg.isAction) {
+                        const row = buildSingleMessageDOM(msg);
+                        row.style.opacity = '1'; row.style.transform = 'translateY(0)';
+                        row.classList.remove('pop-in');
+                        chatList.appendChild(row);
+                        continue;
+                    }
+
+                    let showTopMeta = true;
+                    if (prevMsg && prevMsg.type === msg.type && !prevMsg.isAction) showTopMeta = false;
+
+                    let showBottomMeta = true;
+                    if (nextMsg && nextMsg.type === msg.type && !nextMsg.isAction) showBottomMeta = false;
+
+                    msg.showTopMeta = showTopMeta;
+                    msg.showBottomMeta = showBottomMeta;
+
+                    const row = buildSingleMessageDOM(msg);
+                    
+                    if (i < currentIndex + (chatHistory.length - messagesData.length)) {
+                        row.style.opacity = '1'; 
+                        row.style.transform = 'translateY(0)';
+                        row.classList.remove('pop-in');
+                    } else {
+                        row.style.opacity = '0';
+                        row.style.transform = 'translateY(8px)';
+                        row.style.setProperty('--anim-speed', `${settings.animSpeed / 1000}s`);
+                        row.classList.add('pop-in');
+                    }
+                    chatList.appendChild(row);
+                }
+                
+                setTimeout(() => chatList.scrollTop = chatList.scrollHeight, 10);
+                currentIndex++;
+                setTimeout(playNext, delay);
+            }
+            setTimeout(playNext, 0);
+        }
+
+        async function handleSendAction() {
+            if (isProcessing) return;
+            const text = msgInput.value.trim();
+            
+            if (text) {
+                const currentTime = new Date().toTimeString().slice(0, 5);
+                const myMsg = { id: nextId++, type: 'right', text: text, time: currentTime, noAnimation: true };
+                chatHistory.push(myMsg);
+                refreshChatList();
+                msgInput.value = '';
+                await triggerAIChat();
+            }
+        }
+
+        async function triggerAIChat() {
+            if (!settings.apiToken) { return; }
+            if (isProcessing) return;
+            isProcessing = true;
+
+            try {
+                const requestBody = {
+                    model: "deepseek-chat",
+                    messages: buildMessagesForAPI()
+                };
+
+                const response = await fetch(settings.apiUrl, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'Authorization': `Bearer ${settings.apiToken}`
+                    },
+                    body: JSON.stringify(requestBody)
+                });
+                
+                if(!response.ok) throw new Error(`API 错误: ${response.status}`);
+
+                const data = await response.json();
+                let replyContent = data.choices?.[0]?.message?.content || "(AI 无响应)";
+
+                const sentences = replyContent.match(/[^。？！.!?]+[。？！.!?]?/g);
+                let validSentences = sentences ? sentences.filter(s => s.trim().length > 0) : [replyContent];
+                
+                let maxCount = parseInt(settings.maxReplyCount) || 3;
+                if (validSentences.length > maxCount) validSentences = validSentences.slice(0, maxCount);
+
+                if (validSentences.length === 0) {
+                    isProcessing = false;
+                    return;
+                }
+
+                let botMessages = [];
+                const actionPhrases = ["（轻轻叹了口气）", "（低头沉默了一会儿）", "（抬头看向你）", "（露出温柔的笑容）", "（默默握紧了拳头）", "（转过头去）", "（目光闪烁）"];
+
+                for(let i = 0; i < validSentences.length; i++) {
+                    const replyTime = new Date().toTimeString().slice(0, 5);
+                    botMessages.push({ id: nextId++, type: 'left', text: validSentences[i].trim(), time: replyTime });
+
+                    if (isActionEnabled && i < validSentences.length - 1 && Math.random() > 0.5) {
+                        const randomAction = actionPhrases[Math.floor(Math.random() * actionPhrases.length)];
+                        botMessages.push({ id: nextId++, isAction: true, text: randomAction });
+                    }
+                }
+                
+                if (botMessages.length > 0) {
+                    playMessagesSequentially(botMessages, parseInt(settings.animSpeed));
+                } else {
+                    isProcessing = false;
+                }
+
+            } catch (error) {
+                const failTime = new Date().toTimeString().slice(0, 5);
+                const errorMsg = { id: nextId++, type: 'left', text: `【错误】${error.message}`, time: failTime, noAnimation: true };
+                chatHistory.push(errorMsg);
+                refreshChatList();
+                isProcessing = false;
+            }
+        }
+
+        // --- 菜单 ---
+        function showContextMenu(e, msgId) {
+            e.preventDefault(); 
+            currentSelectedMsgId = msgId;
+            const menu = document.getElementById('contextMenu');
+            menu.classList.add('active');
+            
+            let x = e.clientX || e.touches?.[0]?.clientX || 0;
+            let y = e.clientY || e.touches?.[0]?.clientY || 0;
+            
+            const menuWidth = 140;
+            const menuHeight = 80;
+            if (x + menuWidth > window.innerWidth) x = window.innerWidth - menuWidth - 10;
+            if (y + menuHeight > window.innerHeight) y = window.innerHeight - menuHeight - 10;
+            
+            menu.style.left = x + 'px';
+            menu.style.top = y + 'px';
+        }
+
+        function hideContextMenu() {
+            document.getElementById('contextMenu').classList.remove('active');
+            currentSelectedMsgId = null;
+        }
+
+        document.addEventListener('click', function(e) {
+            if (!e.target.closest('.context-menu')) {
+                hideContextMenu();
+            }
+        });
+
+        editMsgBtn.addEventListener('click', function() {
+            if (currentSelectedMsgId === null) return;
+            const msg = chatHistory.find(m => m.id === currentSelectedMsgId);
+            if (msg) {
+                const newText = prompt("修改消息内容:", msg.text);
+                if (newText !== null && newText.trim() !== "") {
+                    msg.text = newText.trim();
+                    refreshChatList();
+                }
+            }
+            hideContextMenu();
+        });
+
+        deleteMsgBtn.addEventListener('click', function() {
+            if (currentSelectedMsgId === null) return;
+            if(confirm("确定要删除这条消息吗？")) {
+                chatHistory = chatHistory.filter(m => m.id !== currentSelectedMsgId);
+                refreshChatList();
+            }
+            hideContextMenu();
+        });
+
+        chatList.addEventListener('contextmenu', function(e) {
+            const row = e.target.closest('.msg-row');
+            if (row && row.dataset.id) {
+                showContextMenu(e, parseInt(row.dataset.id));
+            }
+        });
+
+        let longPressTimer = null;
+        chatList.addEventListener('touchstart', function(e) {
+            const row = e.target.closest('.msg-row');
+            if (row && row.dataset.id) {
+                longPressTimer = setTimeout(() => {
+                    showContextMenu(e, parseInt(row.dataset.id));
+                }, 600);
+            }
+        });
+        chatList.addEventListener('touchend', function() {
+            clearTimeout(longPressTimer);
+        });
+        chatList.addEventListener('touchmove', function() {
+            clearTimeout(longPressTimer);
+        });
+
+        // --- 头像 ---
+        function uploadOpponentAvatar() {
+            opponentAvatarInput.click();
+            opponentAvatarInput.onchange = function(ev) {
+                const file = ev.target.files[0];
+                if (file) {
+                    const reader = new FileReader();
+                    reader.onload = function(evt) {
+                        const url = evt.target.result;
+                        opponentAvatarUrl = url;
+                        topRightAvatar.style.backgroundImage = `url(${url})`;
+                        topRightAvatar.style.border = 'none';
+                        refreshChatList();
+                    };
+                    reader.readAsDataURL(file);
+                }
+                opponentAvatarInput.value = '';
+            };
+        }
+
+        function uploadMyAvatar() {
+            const myFileInput = document.getElementById('myFileInput');
+            myFileInput.click();
+            myFileInput.onchange = function(ev) {
+                const file = ev.target.files[0];
+                if (file) {
+                    const reader = new FileReader();
+                    reader.onload = function(evt) {
+                        const url = evt.target.result;
+                        myAvatarUrl = url; 
+                        refreshChatList();
+                    };
+                    reader.readAsDataURL(file);
+                }
+                myFileInput.value = '';
+            };
+        }
+
+        topRightAvatar.addEventListener('click', function(e) { 
+            e.stopPropagation(); 
+            uploadOpponentAvatar(); 
+        });
+
+        chatList.addEventListener('click', function(e) {
+            const target = e.target.closest('.avatar-wrapper');
+            if (target) {
+                const parentRow = target.closest('.msg-row');
+                if (parentRow) {
+                    if (parentRow.classList.contains('right')) {
+                        uploadMyAvatar(); 
+                    }
+                }
+            }
+        });
+
+        // --- 标题 ---
+        mainTitle.addEventListener('click', function(e) {
+            e.stopPropagation();
+            if (this.contentEditable === "false") {
+                this.contentEditable = "true";
+                this.focus();
+                const range = document.createRange();
+                range.selectNodeContents(this);
+                const sel = window.getSelection();
+                sel.removeAllRanges();
+                sel.addRange(range);
+
+                const onBlur = () => {
+                    this.contentEditable = "false";
+                    this.removeEventListener('blur', onBlur);
+                };
+                this.addEventListener('blur', onBlur);
+                const onKeydown = (e) => {
+                    if (e.key === 'Enter') { 
+                        e.preventDefault(); 
+                        this.blur(); 
+                        this.removeEventListener('keydown', onKeydown); 
+                    }
+                };
+                this.addEventListener('keydown', onKeydown);
+            }
+        });
+
+        subTitleMiddle.addEventListener('click', function(e) {
+            e.stopPropagation();
+            if (this.contentEditable === "false") {
+                this.contentEditable = "true";
+                this.focus();
+                const range = document.createRange();
+                range.selectNodeContents(this);
+                const sel = window.getSelection();
+                sel.removeAllRanges();
+                sel.addRange(range);
+
+                const onBlur = () => {
+                    this.contentEditable = "false";
+                    this.removeEventListener('blur', onBlur);
+                };
+                this.addEventListener('blur', onBlur);
+                const onKeydown = (e) => {
+                    if (e.key === 'Enter') { 
+                        e.preventDefault(); 
+                        this.blur(); 
+                        this.removeEventListener('keydown', onKeydown); 
+                    }
+                };
+                this.addEventListener('keydown', onKeydown);
+            }
+        });
+
+        document.getElementById('backBtn').addEventListener('click', () => alert("返回上一页"));
+        uploadBgBtn.addEventListener('click', () => bgFileInput.click());
+        bgFileInput.addEventListener('change', function(ev) {
+            const file = ev.target.files[0];
+            if (file) {
+                const reader = new FileReader();
+                reader.onload = function(evt) {
+                    settings.bgImg = evt.target.result;
+                    chatList.style.background = `url(${evt.target.result}) center/cover no-repeat fixed`;
+                    chatList.style.backgroundColor = 'transparent';
+                };
+                reader.readAsDataURL(file);
+            }
+            bgFileInput.value = '';
+        });
+
+        sendBtn.addEventListener('click', handleSendAction);
+        msgInput.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter' && !e.shiftKey) { 
+                e.preventDefault(); 
+                handleSendAction(); 
+            }
+        });
+
+        // --- 设置 ---
+        const menuBtn = document.getElementById('menuBtn');
+        const settingsOverlay = document.getElementById('settingsOverlay');
+        const closeSettings = document.getElementById('closeSettings');
+        const clearChatBtn = document.getElementById('clearChatBtn');
+
+        menuBtn.addEventListener('click', () => {
+            document.getElementById('opponentNameInput').value = opponentNameRaw;
+            document.getElementById('actionToggle').checked = isActionEnabled;
+            document.getElementById('systemPromptInput').value = settings.systemPrompt;
+            document.getElementById('maxReplyCountInput').value = settings.maxReplyCount;
+            document.getElementById('animSpeedInput').value = settings.animSpeed;
+            document.getElementById('myColorPicker').value = settings.myColor;
+            document.getElementById('aiColorPicker').value = settings.aiColor;
+            document.getElementById('bgColorPicker').value = settings.bgColor;
+            document.getElementById('apiUrlInput').value = settings.apiUrl;
+            document.getElementById('apiTokenInput').value = settings.apiToken;
+            
+            document.body.classList.add('no-scroll');
+            chatList.classList.add('locked');
+            settingsOverlay.classList.add('active');
+        });
+
+        closeSettings.addEventListener('click', () => {
+            let newName = document.getElementById('opponentNameInput').value.trim();
+            if (newName) opponentNameRaw = newName;
+            isActionEnabled = document.getElementById('actionToggle').checked;
+
+            settings.systemPrompt = document.getElementById('systemPromptInput').value.trim();
+            settings.maxReplyCount = document.getElementById('maxReplyCountInput').value;
+            settings.animSpeed = document.getElementById('animSpeedInput').value;
+            settings.myColor = document.getElementById('myColorPicker').value;
+            settings.aiColor = document.getElementById('aiColorPicker').value;
+            settings.bgColor = document.getElementById('bgColorPicker').value;
+            settings.apiUrl = document.getElementById('apiUrlInput').value.trim();
+            settings.apiToken = document.getElementById('apiTokenInput').value.trim();
+
+            if (!settings.bgImg || settings.bgImg === '') {
+                chatList.style.background = settings.bgColor;
+            }
+
+            refreshChatList();
+            
+            document.body.classList.remove('no-scroll');
+            chatList.classList.remove('locked');
+            settingsOverlay.classList.remove('active');
+        });
+
+        clearChatBtn.addEventListener('click', () => {
+            if(confirm("确定清空历史记录吗？")) { 
+                chatHistory = []; nextId = 1; chatList.innerHTML = ''; isProcessing = false;
+            }
+        });
+    </script>
+</body>
+</html>
